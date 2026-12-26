@@ -89,3 +89,20 @@ model (tool calls, repairs, step limits, invented citations) and the adapter aga
 
 Written with AI-assisted tooling. I chose the structure and the guardrails, then ran, reviewed and tested it myself.
 The guidelines and data are fictional examples. MIT licensed.
+
+## Hybrid retrieval (BM25 + local embeddings)
+
+BM25 only matches shared words, so a query like "contact details" finds nothing when the guideline says "personal data". `agent/embedding_retrieval.py` adds a semantic retriever (local `BAAI/bge-small-en-v1.5` through fastembed, no API key) and a hybrid retriever that merges the BM25 and embedding rankings with Reciprocal Rank Fusion. Both keep the same `search(query, k)` interface, so the agent code does not change.
+
+Result of `demo_embeddings.py` on the sample guidelines:
+
+| Query | BM25 | Embeddings (top hit) | Hybrid (top hit) |
+|---|---|---|---|
+| contact details | no result | Personal data (0.607) | Personal data |
+| the customer is yelling at us | no result | Tone (0.639) | Tone |
+| which class should I choose | no result | Labels (0.591) | Labels |
+
+Notes:
+- `bm25` stays the default, so fastembed is optional.
+- Hybrid scores are RRF scores (about 0.016 for a rank-1 hit), not cosine similarities, so they are not comparable with the embedding scores above.
+- This is a three-query demo on a small guideline set, not a benchmark. The offline demo model is scripted and always sends the same query, so `--retriever hybrid` does not change its output; the retrieval change is covered by `tests/test_embedding_retrieval.py` and the demo script.
